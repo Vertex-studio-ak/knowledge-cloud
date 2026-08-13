@@ -1,0 +1,55 @@
+version: "3.8"
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: knowledge_cloud
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent -d knowledge_cloud"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    command: api
+    ports:
+      - "8080:8080"
+    environment:
+      KC_PGHOST: db
+      KC_PGPORT: 5432
+      KC_PGUSER: agent
+      KC_PGDATABASE: knowledge_cloud
+      DATABASE_URL: postgresql+psycopg://agent:password@db:5432/knowledge_cloud
+      KC_HOST: 0.0.0.0
+      KC_PORT: 8080
+      # KC_SECRET_KEY: change-me-in-production
+    volumes:
+      - kc_storage:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    build: .
+    command: worker
+    environment:
+      KC_PGHOST: db
+      KC_PGPORT: 5432
+      KC_PGUSER: agent
+      KC_PGDATABASE: knowledge_cloud
+      DATABASE_URL: postgresql+psycopg://agent:password@db:5432/knowledge_cloud
+    volumes:
+      - kc_storage:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  kc_storage:
